@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dictionary Prototype</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 1rem;
+        max-width: 720px;
+      }
+      .row {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+        margin-bottom: 1rem;
+      }
+      input {
+        flex: 1;
+        padding: 0.5rem;
+      }
+      button {
+        padding: 0.5rem 0.75rem;
+      }
+      .notice {
+        background: #fff3cd;
+        border: 1px solid #ffeeba;
+        padding: 0.75rem;
+        margin-bottom: 1rem;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+        background: #f5f5f5;
+        padding: 0.75rem;
+      }
+      .muted {
+        color: #666;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Dictionary Prototype</h1>
+    <p class="muted">日本語/英語の学習用辞書（プロトタイプ）</p>
+
+    <div class="row">
+      <button id="directionBtn" type="button">日本語→英語</button>
+      <input
+        id="termInput"
+        type="text"
+        placeholder="単語を入力 / Enter a word"
+        autocomplete="off"
+      />
+      <button id="searchBtn" type="button">Search</button>
+    </div>
+
+    <div id="noticeMount"></div>
+    <div id="status" class="muted"></div>
+    <div id="resultMount"></div>
+
+    <script>
+      let direction = "ja_en";
+
+      const directionBtn = document.getElementById("directionBtn");
+      const termInput = document.getElementById("termInput");
+      const searchBtn = document.getElementById("searchBtn");
+      const status = document.getElementById("status");
+      const noticeMount = document.getElementById("noticeMount");
+      const resultMount = document.getElementById("resultMount");
+
+      directionBtn.addEventListener("click", () => {
+        direction = direction === "ja_en" ? "en_ja" : "ja_en";
+        directionBtn.textContent =
+          direction === "ja_en" ? "日本語→英語" : "英語→日本語";
+      });
+
+      searchBtn.addEventListener("click", handleSearch);
+      termInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") handleSearch();
+      });
+
+      async function handleSearch() {
+        const term = termInput.value.trim();
+        if (!term) return;
+
+        status.textContent = "Searching...";
+        noticeMount.innerHTML = "";
+        resultMount.innerHTML = "";
+
+        try {
+          const response = await search(term, direction);
+          renderEntry(response.payload);
+
+          if (response.pending_review) {
+            showPendingNotice();
+          }
+
+          status.textContent = response.cached
+            ? "Cached approved definition."
+            : "Fresh definition generated.";
+        } catch (error) {
+          status.textContent = "Search failed.";
+          resultMount.innerHTML = `<pre>${escapeHtml(error.message)}</pre>`;
+        }
+      }
+
+      async function search(term, directionValue) {
+        const res = await fetch("/api/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ term, direction: directionValue })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Unknown error");
+        }
+
+        return data;
+      }
+
+      function renderEntry(data) {
+        resultMount.innerHTML = `<pre>${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
+      }
+
+      function showPendingNotice() {
+        noticeMount.innerHTML = `
+          <div class="notice">
+            この定義は先生の確認待ちです。後で内容が更新される場合があります。
+          </div>
+        `;
+      }
+
+      function escapeHtml(value) {
+        return String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+      }
+    </script>
+  </body>
+</html>

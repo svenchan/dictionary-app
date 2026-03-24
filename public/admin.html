@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dictionary Admin</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 1rem;
+        max-width: 900px;
+      }
+      .card {
+        border: 1px solid #ddd;
+        padding: 0.75rem;
+        margin-bottom: 1rem;
+      }
+      .row {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-top: 0.5rem;
+      }
+      button {
+        padding: 0.45rem 0.7rem;
+      }
+      textarea {
+        width: 100%;
+        min-height: 130px;
+      }
+      .muted {
+        color: #666;
+      }
+      pre {
+        background: #f5f5f5;
+        padding: 0.75rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Admin Review Queue</h1>
+    <p class="muted">Pending definitions from AI fallback</p>
+
+    <div class="row">
+      <button id="loadBtn" type="button">Load Pending</button>
+      <span id="status" class="muted"></span>
+    </div>
+
+    <div id="listMount"></div>
+
+    <script>
+      let adminSecret = "";
+
+      const loadBtn = document.getElementById("loadBtn");
+      const status = document.getElementById("status");
+      const listMount = document.getElementById("listMount");
+
+      loadBtn.addEventListener("click", loadPending);
+
+      promptForSecret();
+
+      function promptForSecret() {
+        const value = window.prompt("Enter admin secret (x-admin-secret):", "");
+        adminSecret = value ? value.trim() : "";
+      }
+
+      async function loadPending() {
+        if (!adminSecret) {
+          promptForSecret();
+          if (!adminSecret) {
+            status.textContent = "Admin secret is required.";
+            return;
+          }
+        }
+
+        status.textContent = "Loading...";
+        listMount.innerHTML = "";
+
+        try {
+          const rows = await apiDefinitions();
+          renderPending(rows);
+          status.textContent = `Loaded ${rows.length} pending item(s).`;
+        } catch (error) {
+          status.textContent = `Failed: ${error.message}`;
+        }
+      }
+
+      async function approve(id) {
+        await apiApprove({ id, action: "approve" });
+        await loadPending();
+      }
+
+      async function reject(id) {
+        await apiApprove({ id, action: "reject" });
+        await loadPending();
+      }
+
+      async function approveEdited(id, editedPayload) {
+        await apiApprove({
+          id,
+          action: "approve_edited",
+          edited_payload: editedPayload
+        });
+        await loadPending();
+      }
+
+      async function apiDefinitions() {
+        const res = await fetch("/api/definitions", {
+          method: "GET",
+          headers: { "x-admin-secret": adminSecret }
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Unknown error");
+        return data.items || [];
+      }
+
+      async function apiApprove(body) {
+        const res = await fetch("/api/approve", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-admin-secret": adminSecret
+          },
+          body: JSON.stringify(body)
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Unknown error");
+        return data;
+      }
+
+      function renderPending(items) {
+        if (items.length === 0) {
+          listMount.innerHTML = "<p>No pending definitions.</p>";
+          return;
+        }
+
+        const html = items
+          .map((item) => {
+            const payloadJson = JSON.stringify(item.payload, null, 2);
+            const escapedPayload = escapeHtml(payloadJson);
+
+            return `
+              <article class="card" data-id="${item.id}">
+                <h3>${escapeHtml(item.search_term)} (${escapeHtml(item.direction)})</h3>
+                <p class="muted">ID: ${item.id}</p>
+                <pre>${escapedPayload}</pre>
+                <label for="editor-${item.id}">Edit JSON before approve:</label>
+                <textarea id="editor-${item.id}">${escapedPayload}</textarea>
+                <div class="row">
+                  <button type="button" data-action="approve" data-id="${item.id}">Approve</button>
+                  <button type="button" data-action="approve_edited" data-id="${item.id}">Edit & Approve</button>
+                  <button type="button" data-action="reject" data-id="${item.id}">Reject</button>
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+
+        listMount.innerHTML = html;
+
+        listMount.querySelectorAll("button[data-action]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const id = Number(btn.dataset.id);
+            const action = btn.dataset.action;
+
+            try {
+              status.textContent = "Updating...";
+              if (action === "approve") {
+                await approve(id);
+              } else if (action === "reject") {
+                await reject(id);
+              } else {
+                const text = document.getElementById(`editor-${id}`).value;
+                const edited = JSON.parse(text);
+                await approveEdited(id, edited);
+              }
+              status.textContent = "Updated.";
+            } catch (error) {
+              status.textContent = `Update failed: ${error.message}`;
+            }
+          });
+        });
+      }
+
+      function escapeHtml(value) {
+        return String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+      }
+    </script>
+  </body>
+</html>

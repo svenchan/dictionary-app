@@ -1,0 +1,14 @@
+{
+  "name": "dictionary-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vercel dev",
+    "start": "vercel dev"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2",
+    "vercel": "^32.3.0"
+  }
+}
