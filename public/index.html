@@ -16,6 +16,11 @@
         align-items: center;
         margin-bottom: 1rem;
       }
+      .top-nav {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 0.5rem;
+      }
       input {
         flex: 1;
         padding: 0.5rem;
@@ -41,6 +46,9 @@
     </style>
   </head>
   <body>
+    <div class="top-nav">
+      <button id="adminPageBtn" type="button">Open Admin Review Queue</button>
+    </div>
     <h1>Dictionary Prototype</h1>
     <p class="muted">日本語/英語の学習用辞書（プロトタイプ）</p>
 
@@ -68,6 +76,11 @@
       const status = document.getElementById("status");
       const noticeMount = document.getElementById("noticeMount");
       const resultMount = document.getElementById("resultMount");
+      const adminPageBtn = document.getElementById("adminPageBtn");
+
+      adminPageBtn.addEventListener("click", () => {
+        window.location.href = "/admin.html";
+      });
 
       directionBtn.addEventListener("click", () => {
         direction = direction === "ja_en" ? "en_ja" : "ja_en";
