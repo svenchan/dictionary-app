@@ -9,6 +9,6 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
-    "vercel": "^32.3.0"
+    "vercel": "^50.35.0"
   }
 }
